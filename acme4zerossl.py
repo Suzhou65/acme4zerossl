@@ -143,7 +143,7 @@ class Runtime():
             CSRConfigContents = [
                 # Basic Config
                 "[req]",
-                "default_bits = 2048",
+                "default_bits = 4096",
                 "prompt = no",
                 "encrypt_key = no",
                 "default_md = sha256",
@@ -187,7 +187,7 @@ class Runtime():
                 for CSRConfigLine in filter(None,CSRConfigContents):
                     CSRSignConfig.write(CSRConfigLine+"\n")
             # OpenSSL generate command
-            OpensslCommand = ["openssl","req","-new","-nodes","-newkey","rsa:2048",
+            OpensslCommand = ["openssl","req","-new","-nodes","-newkey","rsa:4096",
                               "-keyout",f"{self.PendingPK}","-out",f"{self.CSROutput}","-config",f"{self.CSRConfigFile}"]
             # Using OpenSSL generate CSR and PK
             CsrStatus = subprocess.Popen(OpensslCommand,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
