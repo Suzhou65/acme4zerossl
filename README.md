@@ -10,6 +10,7 @@ Python script for renew certificate from ZeroSSL.
 - [Acme4ZeroSSL](#acme4zerossl)
   * [Contents](#contents)
   * [Development Purpose](#development-purpose)
+  * [Certificate Algorithm Configuration](#certificate-algorithm-configuration)
   * [Limitation](#limitation)
   * [Usage](#usage)
     + [Configuration file](#configuration-file)
@@ -29,7 +30,7 @@ Python script for renew certificate from ZeroSSL.
     + [Cancel certificate](#cancel-certificate)
     + [Revoke certificate](#revoke-certificate)
     + [Expires Check](#expires-check)
-    + [Get expires](#get-expires)
+    + [Get certificate expires](#get-certificate-expires)
   * [Self-signed certificate](#self-signed-certificate)
   * [Dependencies](#dependencies)
   * [License](#license)
@@ -44,6 +45,13 @@ I manage sh*tload of servers, including my profile page, apartment's HomeKit gat
 Even though I can update CNAME record through Cloudflare API, certificate downloading and install has to be done manually. Current certificate validity is 90 days, but as that period gets shorter, those processes become more annoying and frequent.<br>
 
 Developed to automate certificate renewal via the ZeroSSL REST API, paired with Cloudflare-hosted DNS records for CNAME challenge.
+
+## Certificate Algorithm Configuration
+### Update: 2026.12.15
+> In response to the potential quantum computing threat and changes to the certificate policies of major browsers, and in accordance with the certificate issuance policy of the [Certificate Authority](https://zerossl.com/p/ssl-in-late-2026).<br>
+> Default RSA-2048 private key and ECDSA P-256 algorithm has been switched to secp384r1 (NIST P-384) and ECDSA P-384.<br>
+### Forward movement
+>Plan to gradually migrate to certificates based on post-quantum cryptography (PQC) algorithms, depending on the level of support from ZeroSSL.<br>
 
 ## Limitation
 > **DNS hosting**<br>
@@ -88,15 +96,15 @@ Using JSON format file storage configuration. Configuration file must include fo
       "Locality": "",
       "Organization": "",
       "OrganizationalUnit": "",
-      "Config": "",
-      "CSR": "",
-      "PendingPK": "",
-      "PK": "",
-      "CA": "",
-      "CAB": ""
+      "Config": "/var/acme/cache.conf",
+      "CSR": "/var/acme/cache.csr",
+      "PendingPK": "/var/acme/cache.key",
+      "PK": "/var/certificates/private.key",
+      "CA": "/var/certificates/certificate.crt",
+      "CAB": "/var/certificates/ca_bundle.crt"
    },
    "FileChallenge":{
-      "HTMLFilePath": ""
+      "HTMLFilePath": "/var/www/html"
    },
    "Cpanel":{
       "ServerUAPI": "",
@@ -227,9 +235,9 @@ Rt.Install(CertificateContent, ServerCommand)
 # Default is None
 ServerCommand = None
 # Apache2, using systemd
-ServerCommand = ['systemctl','reload','apache2.service']
+ServerCommand = ['systemctl','reload-or-restart','apache2.service']
 # Nginx, using systemd
-ServerCommand = ['systemctl','reload','nginx']
+ServerCommand = ['systemctl','reload-or-restart','nginx']
 # Nginx, using init
 ServerCommand = ['/etc/init.d/nginx','reload']
 ```
@@ -757,7 +765,7 @@ if isinstance(CertExpiresDays,list) and len(CertExpiresDays) == 2:
 > **Expires check mechanism:**<br>
 > Reading certificate's expires (in UTC) form cPanle UAPI.<br>
 
-### Get expires
+### Get certificate expires
 > **Mechanism:**<br>
 > Reading certificate file and output expires as string.<br>
 ```python

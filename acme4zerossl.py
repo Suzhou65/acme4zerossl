@@ -13,13 +13,23 @@ from time import sleep
 # Error handling
 a4zlog = logging.getLogger(__name__)
 
+# URL and ZeroSSL JSON structure Configuration
 class API():
     def __init__(self):
         self.Cloudflare = "https://api.cloudflare.com/client/v4/"
         self.Telegram   = "https://api.telegram.org/bot"
         self.ZeroSSL    = "https://api.zerossl.com/certificates"
+        self.ZeroSSLCSR = "https://api.zerossl.com/validation/csr"
+        # ZeroSSL JSON structure
+        self.ZsJSONL1   = "validation"
+        self.ZsJSONL2   = "other_methods"
+        self.ZsCNAME    = "cname_validation_p1"
+        self.ZsVALUE    = "cname_validation_p2"
+        self.ZsFile     = "file_validation_url_https"
+        self.ZsContent  = "file_validation_content"
+        # QC 2026L16
 
-# Configuration function, reading json file
+# Configuration function, reading json file or loading dictionary
 class Configuration():
     def __init__(self,ConfigFile):
         try:
@@ -79,7 +89,6 @@ class Runtime():
         except Exception as RuntimeInitialError:
             a4zlog.exception(f"Runtime_Initialization_Error |{RuntimeInitialError}")
             raise
-
     # Print runtime info
     def Message(self,MessageText):
         try:
@@ -96,7 +105,6 @@ class Runtime():
         except Exception as RuntimeMessagePrintError:
             a4zlog.warning(f"Unable printout runtime |{RuntimeMessagePrintError}")
         # QC 2026B11
-
     # Check certificate expires, default minimum is 14 days
     def ExpiresCheck(self,Minimum=14):
         # Load certificate
@@ -129,7 +137,6 @@ class Runtime():
             a4zlog.warning(f"Unable check certificate expires, force renewed |{ExpiresCheckError}")
             return None
         # QC 2026G18
-
     # Certificate Signing Request
     def CreateCSRConfig(self):
         try:
@@ -143,10 +150,9 @@ class Runtime():
             CSRConfigContents = [
                 # Basic Config
                 "[req]",
-                "default_bits = 4096",
                 "prompt = no",
                 "encrypt_key = no",
-                "default_md = sha256",
+                "default_md = sha384",
                 "utf8 = yes",
                 "string_mask = utf8only",
                 # X509 Basic Constraints
@@ -168,8 +174,7 @@ class Runtime():
         except Exception as CSRConfigError:
             a4zlog.exception(f"Error occurred during phrasing CSR config |{CSRConfigError}")
             return False
-        # QC 2026B11
-
+        # QC 2026L14
     # Create certificates signing request and PK
     def CreateCSR(self):
         try:
@@ -187,7 +192,8 @@ class Runtime():
                 for CSRConfigLine in filter(None,CSRConfigContents):
                     CSRSignConfig.write(CSRConfigLine+"\n")
             # OpenSSL generate command
-            OpensslCommand = ["openssl","req","-new","-nodes","-newkey","rsa:4096",
+            OpensslCommand = ["openssl","req","-new","-noenc",
+                              "-newkey","ec","-pkeyopt","ec_paramgen_curve:secp384r1",
                               "-keyout",f"{self.PendingPK}","-out",f"{self.CSROutput}","-config",f"{self.CSRConfigFile}"]
             # Using OpenSSL generate CSR and PK
             CsrStatus = subprocess.Popen(OpensslCommand,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
@@ -206,7 +212,6 @@ class Runtime():
             a4zlog.exception(f"Error occurred during create CSR file |{CreateCSRError}")
             return False
         # QC 2026D23
-
     # Create and write ACME Challenge file
     def CreateValidationFile(self,VerifyRequestFile):
         try:
@@ -243,7 +248,6 @@ class Runtime():
             a4zlog.exception(f"Error occurred during create challenge file |{CreateValidationFileError}")
             return False
         # QC 2026B11
-
     # Delete ACME Challenge file after verify
     def DeleteValidationFile(self,VerifyRequestFile):
         try:
@@ -267,7 +271,6 @@ class Runtime():
         except Exception as CleanValidationFileError:
             a4zlog.exception(f"Error occurred during delete challenge file |{CleanValidationFileError}")
         # QC 2026B11
-
     # Install certificate to folder, reload is optional
     def Install(self,CertificateContent,ServerCommand=None):
         try:
@@ -312,7 +315,6 @@ class Runtime():
             a4zlog.exception(f"Error occurred during install certificate or reload/restart server |{CertificateInstallError}")
             return False
         # QC 2026D23
-
     def GetNotValidAfter(self):
         # Load certificate
         CertificateFilePath = Path(self.Certificate)
@@ -350,7 +352,6 @@ class Telegram():
         except Exception as TelegramInitialError:
             a4zlog.exception(f"Telegram__init__ |{TelegramInitialError}")
             raise
-
     # Set default message for testing
     def Message(self,TelegramMessage="Here, the world!"):
         try:
@@ -374,7 +375,6 @@ class Telegram():
         except Exception as Message2MeError:
             a4zlog.exception(f"Error occurred during sending notifications |{Message2MeError}")
         # QC 2026D30
-
     # Get Telegram ChatID
     def GetChatID(self):
         try:
@@ -418,7 +418,6 @@ class Cloudflare():
         except Exception as CloudflareInitialError:
             a4zlog.exception(f"Cloudflare__init__ |{CloudflareInitialError}")
             raise
-
     # Verify Cloudflare API token
     def Verify(self,DisplayVerifyResult=None):
         try:
@@ -446,7 +445,6 @@ class Cloudflare():
             a4zlog.exception(f"Error occurred during verify Cloudflare API token |{VerifyError}")
             return False
         # QC 2026D30
-
     # Download all DNS records from Cloudflare
     def GetDNSRecords(self,FileOutput=None):
         try:
@@ -477,7 +475,6 @@ class Cloudflare():
             a4zlog.exception(f"Error occurred during download DNS records |{GetCFRecordsError}")
             return False
         # QC 2026D30
-
     # Update CNAME records at Cloudflare
     def UpdateCNAME(self,UpdatePayload):
         try:
@@ -531,12 +528,12 @@ class ZeroSSL():
             # Please dynamic modify following ZeroSSL roadmap based on Ballot SC-081v3
             self.ValidityDays  = self.ZeroSSLConfig['Certificate']['ValidityDays']
             # ZeroSSL JSON structure
-            self.L1            = "validation"
-            self.L2            = "other_methods"
-            self.CNAME         = "cname_validation_p1"
-            self.VALUE         = "cname_validation_p2"
-            self.FILE          = "file_validation_url_https"
-            self.CONTENT       = "file_validation_content"
+            self.Line1         = API().ZsJSONL1
+            self.Line2         = API().ZsJSONL2
+            self.JsonCname     = API().ZsCNAME
+            self.JsonValue     = API().ZsVALUE
+            self.JsonFile      = API().ZsFile
+            self.JsonContent   = API().ZsContent
             # Check ZeroSSL certificate payload when downloading inline
             self.Certificate   = "certificate.crt"
             # Cloudflare
@@ -549,7 +546,49 @@ class ZeroSSL():
         except Exception as ZeroSSLInitialError:
             a4zlog.exception(f"ZeroSSL__init__ |{ZeroSSLInitialError}")
             raise
-
+    # Validate CSR
+    def VerifyCSR(self):
+        try:
+            # Read CSR File
+            CSRFile = Path(self.ZeroSSLCSR)
+            if not CSRFile.is_file():
+                a4zlog.warning(f"CSR file not found |{CSRFile}")
+                return False
+            with CSRFile.open("r",encoding="utf-8") as CSRFileData:
+                CSRPayload = CSRFileData.read()
+            # Package as JSON
+            CSRValidateContent = {"csr":CSRPayload}
+            CSRValidateJSON = json.dumps(CSRValidateContent)
+            # URL
+            CSRValidateREST = (self.Com.ZeroSSLCSR + f"?access_key={self.ZeroSSLAuth}")
+            with requests.Session() as RequestCSRValidate:
+                CSRValidateRespon = RequestCSRValidate.post(CSRValidateREST,headers=self.ZeroSSLHeader,data=CSRValidateJSON,timeout=30)
+                if CSRValidateRespon.status_code == 200:
+                    CSRValidateResponData = CSRValidateRespon.json()
+                else:
+                    a4zlog.warning(f"Unable connect ZeroSSL Validate CSR |HTTP {CSRValidateRespon.status_code}")
+                    return False
+            # CSR valid
+            if CSRValidateResponData.get("valid") is True:
+                CSRAlgorithm = CSRValidateResponData.get('csrResponse')
+                return CSRAlgorithm
+            # CSR invalid, or API error
+            CSRValidateError = CSRValidateResponData.get("error")
+            if isinstance(CSRValidateError,dict):
+                CSRValidateErrorCode = CSRValidateError.get("code","Unknown")
+                CSRValidateErrorStatus = CSRValidateError.get("type","Unknown error")
+                a4zlog.warning(f"Error occurred during validate CSR |API {CSRValidateErrorCode} {CSRValidateErrorStatus}")
+            else:
+                a4zlog.warning(f"Error occurred during validate CSR |API {CSRValidateError or 'Unknown error'}")
+            return False
+        # Connection error, avoid logging full URL contains access key
+        except requests.exceptions.RequestException as CSRValidateConnectError:
+            a4zlog.warning(f"Unable connect ZeroSSL API |{type(CSRValidateConnectError).__name__}")
+            return False
+        except Exception as CSRValidateError:
+            a4zlog.exception(f"Error occurred during validate CSR |{CSRValidateError}")
+            return False
+        # QC 2026L15
     # Sending certificate create request
     def Create(self):
         try:
@@ -598,31 +637,30 @@ class ZeroSSL():
             a4zlog.exception(f"Error occurred during request new certificate |{ErrorStatus}")
             return False
         # QC 2026E03
-
     # Parsing ZeroSSL verify JSON
     def PhrasingVerifyJSON(self,VerifyRequest,ValidationMethod="CNAME_CSR_HASH"):
         try:
             # Additional domain check
-            AdditionalDomainCheck = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.AltName)
+            AdditionalDomainCheck = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.AltName)
             AdditionalCheck = bool(AdditionalDomainCheck)
             # Certificate ID
             VerifyCertificateID = VerifyRequest.get("id",None)
             # Common Name CNAME
-            CommonName_CNAME = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.CommonName,{}).get(self.CNAME,"")
+            CommonName_CNAME = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.CommonName,{}).get(self.JsonCname,"")
             # Common Name VALUE
-            CommonName_VALUE = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.CommonName,{}).get(self.VALUE,"")
+            CommonName_VALUE = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.CommonName,{}).get(self.JsonValue,"")
             # Additional domain CNAME
-            Additional_CNAME = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.AltName,{}).get(self.CNAME,"")
+            Additional_CNAME = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.AltName,{}).get(self.JsonCname,"")
             # Additional domain VALUE
-            Additional_VALUE = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.AltName,{}).get(self.VALUE,"")
+            Additional_VALUE = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.AltName,{}).get(self.JsonValue,"")
             # Common_domain, verify file path and file name
-            CommonName_FILE = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.CommonName,{}).get(self.FILE,"").replace(f"https://{self.CommonName}/","")
+            CommonName_FILE = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.CommonName,{}).get(self.JsonFile,"").replace(f"https://{self.CommonName}/","")
             # Common_domain, file content
-            CommonName_CONTENT = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.CommonName,{}).get(self.CONTENT,"")
+            CommonName_CONTENT = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.CommonName,{}).get(self.JsonContent,"")
             # Additional_domains, verify file path and file name
-            Additional_FILE = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.AltName,{}).get(self.FILE,"").replace(f"https://{self.AltName}/","")
+            Additional_FILE = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.AltName,{}).get(self.JsonFile,"").replace(f"https://{self.AltName}/","")
             # Additional_domains, file content
-            Additional_CONTENT = VerifyRequest.get(self.L1,{}).get(self.L2,{}).get(self.AltName,{}).get(self.CONTENT,"")
+            Additional_CONTENT = VerifyRequest.get(self.Line1,{}).get(self.Line2,{}).get(self.AltName,{}).get(self.JsonContent,"")
             # CNAME_CSR_HASH
             if ValidationMethod == "CNAME_CSR_HASH" and not AdditionalCheck:
                 CreateCAVerify = {"id":VerifyCertificateID,
@@ -653,8 +691,7 @@ class ZeroSSL():
         except Exception as VerifyDataPhrasingError:
             a4zlog.exception(f"Error occurred during parsing ZeroSSL verify data |{VerifyDataPhrasingError}")
             return False
-        # QC 2026E03, CNAME-PASS HTTPS_FILE-PENDING
-
+        # QC 2024L15
     # Verification, when using CNAME and HTTP/HTTPS file verify
     def Verification(self,CertificateID=None,ValidationMethod="CNAME_CSR_HASH"):
         try:
@@ -691,7 +728,6 @@ class ZeroSSL():
             a4zlog.exception(f"Error occurred during verification |{CAVerificationError}")
             return False
         # QC 2026E03
-
     # Download certificate from ZeroSSL
     def Download(self,CertificateID=None):
         try:
@@ -729,7 +765,6 @@ class ZeroSSL():
             a4zlog.exception(f"Error occurred during downloading |{DownloadCAError}")
             return False
         # QC 2026E03
-
     # Cancel certificate from ZeroSSL
     def Cancel(self,CertificateID):
         try:
@@ -752,7 +787,6 @@ class ZeroSSL():
             a4zlog.exception(f"Error occurred during cancel certificate |{CancelCAError}")
             return False
         # QC 2026E03
-
     # Revoke certificate from ZeroSSL
     def Revoke(self,CertificateID,RevokeReason=None):
         try:
@@ -803,7 +837,6 @@ class Cpanel():
         except Exception as CpanelInitialError:
             a4zlog.exception(f"Cpanel__init__ |{CpanelInitialError}")
             raise
-
     # Check cPanel UAPI status
     def Verify(self):
         try:
@@ -828,7 +861,6 @@ class Cpanel():
             a4zlog.exception(f"Error occurred during verify cPanel UAPI access |{VerifyError}")
             return False
         # QC 2026E03
-
     # Upload certificate to cPanel
     def UploadCertificate(self):
         try:
@@ -859,7 +891,6 @@ class Cpanel():
             a4zlog.exception(f"Error occurred during upload certificate via cPanel UAPI |{CertificateUploadError}")
             return False
         # QC 2026E03
-
     # Upload private key to cPanel
     def UploadPrivateKey(self):
         try:
@@ -890,7 +921,6 @@ class Cpanel():
             a4zlog.exception(f"Error occurred during upload private key via cPanel UAPI |{CPrivateKeyUploadError}")
             return False
         # QC 2026E03
-
     # Install certificate to cPanle
     def Install(self):
         try:
@@ -936,7 +966,6 @@ class Cpanel():
             a4zlog.exception(f"Error occurred during install certificate via cPanel UAPI |{CPrivateKeyUploadError}")
             return False
         # QC 2026E03
-
     # Check installed certificate expires
     def CertificateCheck(self):
         try:

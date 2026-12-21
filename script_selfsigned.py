@@ -36,7 +36,6 @@ class SelfSignedCertificate():
         # IP address checker
         self.IpIfy4 = "https://api.ipify.org?format=json"
         self.IpIfy6 = "https://api64.ipify.org/?format=json"
-
     # Check IP address
     def LocalAddressCheck4(self):
         try:
@@ -62,7 +61,6 @@ class SelfSignedCertificate():
         except Exception as AddressCheck6Error:
             logging.error(f"Unable get IPv6 address |{AddressCheck6Error}")
             return None
-
     # Certificate Signing Request Config
     def CreateCSR(self,Address4,Address6):
         try:
@@ -70,8 +68,7 @@ class SelfSignedCertificate():
             CSRConfig6 = f"IP.2 = {Address6}" if isinstance(Address6,str) and Address6.strip() else self.Address6Backup
             CSRConfigContents = [
                 "[req]",
-                "default_bits = 2048",
-                "default_md = sha256",
+                "default_md = sha384",
                 "utf8 = yes",
                 "string_mask = utf8only",
                 "prompt = no",
@@ -92,8 +89,7 @@ class SelfSignedCertificate():
                 f"localityName = {self.Locality}",
                 f"organizationName = {self.Organization}",
                 f"organizationalUnitName = {self.Unit}",
-                "commonName = localhost"
-                ]
+                "commonName = localhost"]
             # CSR config
             CSRConfigFile = self.ConfigFolder / self.CSRConfig
             with CSRConfigFile.open("w",encoding="utf-8") as CSRSignConfig:
@@ -102,7 +98,6 @@ class SelfSignedCertificate():
                     CSRSignConfig.write(CSRConfigLine + "\n")
         except Exception as CreateCSRError:
             raise RuntimeError(f"Unable create CSR Configuration file |{CreateCSRError}")
-
     # Create Certificate
     def CertificateSigning(self):
         # CSR path
@@ -124,7 +119,8 @@ class SelfSignedCertificate():
         CSRConfigFileStr   = str(CSRConfigFile)
         # OpenSSL generate command
         OpensslCommand = ["openssl","req","-x509","-new",
-                          "-nodes","-sha256","-utf8","-days",f"{self.Days}","-newkey","rsa:2048",
+                          "-noenc","-sha384","-utf8","-days",f"{self.Days}",
+                          "-newkey","ec","-pkeyopt","ec_paramgen_curve:secp384r1",
                           "-keyout",f"{KeyoutFileStr}","-out",f"{CertificateFileStr}","-config",f"{CSRConfigFileStr}",
                           "-extensions","x509_v3_req"]
         # Generate certificate
@@ -168,4 +164,4 @@ try:
 except Exception as RunTimeError:
     logging.warning(f"Script error |{RunTimeError}")
     exit(1)
-# QC 2026C27
+# QC 2026L21
